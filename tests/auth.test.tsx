@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Auth from "../src/components/Auth";
 
@@ -60,4 +60,11 @@ it("does not send an SMS code automatically", () => {
   expect(screen.getByRole("button", { name: "发送验证码" })).toBeEnabled();
   expect(kinds).not.toContain("smsSend");
   expect(kinds).not.toContain("authBegin");
+});
+
+it("defaults password login to a single service", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "改用账号密码登录" }));
+  const boxes = screen.getAllByRole("checkbox");
+  expect(boxes[0]).not.toBeChecked();
 });

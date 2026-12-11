@@ -21,6 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +41,7 @@ import me.petertian.onepku.ui.navigation.Routes
 @Composable
 fun LoginScreen(nav: NavHostController, vm: LoginViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsState()
+    var selected by remember { mutableStateOf(Service.COURSE) }
 
     Column(
         modifier = Modifier
@@ -87,8 +92,14 @@ fun LoginScreen(nav: NavHostController, vm: LoginViewModel = hiltViewModel()) {
         )
         Spacer(Modifier.height(24.dp))
 
+        Text("每次只连接所选服务；其他服务可在设置中手动连接。")
+        Service.entries.forEach { service ->
+            TextButton(onClick = { selected = service }, enabled = !ui.loggingIn) {
+                Text("${if (selected == service) "✓ " else ""}${service.displayName}")
+            }
+        }
         Button(
-            onClick = { vm.login { nav.navigate(Routes.TODAY) { popUpTo(0) { inclusive = true } } } },
+            onClick = { vm.login(selected) { nav.navigate(Routes.TODAY) { popUpTo(0) { inclusive = true } } } },
             enabled = !ui.loggingIn && ui.username.isNotBlank() && ui.password.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) {

@@ -14,6 +14,8 @@ use rsa::{pkcs8::DecodePublicKey, Pkcs1v15Encrypt, RsaPublicKey};
 use serde::Deserialize;
 use std::{fs, path::Path, time::Duration};
 
+static PASSWORD_LOGIN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 const IAAA_BASE: &str = "https://iaaa.pku.edu.cn/iaaa";
 
 /// IAAA 登录成功后的结果
@@ -60,6 +62,13 @@ pub async fn login_password(
     password: &str,
     otp_code: Option<&str>,
 ) -> Result<IaaaToken> {
+    let _guard = PASSWORD_LOGIN.try_lock().map_err(|_| anyhow!("已有登录正在进行，请稍后重试"))?;
+    // 与扫码流程一样，先建立会话。公钥与密码提交必须使用同一个 cookie jar。
+    client.get(format!("{IAAA_BASE}/oauth.jsp"))
+        .query(&[("appID", &config.app_id), ("redirectUrl", &config.redirect_url)])
+        .send().await.context("建立 IAAA 会话失败")?
+        .error_for_status()?.bytes().await?;
+
     // Step 1: 获取 RSA 公钥
     println!("{} 获取 IAAA RSA 公钥...", "[1/3]".green());
     let pub_key_url = format!("{IAAA_BASE}/getPublicKey.do");

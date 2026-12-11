@@ -28,13 +28,13 @@ class LoginViewModel @Inject constructor(
     fun setPassword(v: String) = _ui.update { it.copy(password = v) }
     fun setOtp(v: String) = _ui.update { it.copy(otp = v.trim()) }
 
-    fun login(onDone: () -> Unit) {
+    fun login(selected: Service, onDone: () -> Unit) {
         val state = _ui.value
         if (state.loggingIn) return
         _ui.update { it.copy(loggingIn = true, results = emptyList()) }
         viewModelScope.launch {
             val results = mutableListOf<ServiceLoginResult>()
-            for (service in Service.entries) {
+            for (service in listOf(selected)) {
                 val result = try {
                     auth.login(service, state.username, state.password, state.otp.ifBlank { null })
                     ServiceLoginResult(service, true, null)

@@ -29,9 +29,9 @@ export default function Auth({
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const [everywhere, setEverywhere] = useState(true);
+  const [everywhere, setEverywhere] = useState(false);
   const [partial, setPartial] = useState<string[]>([]);
-  // 与安卓端一样：账号密码可以存进系统加密存储，会话过期后自动换票。
+  // 与安卓端一样：账号密码可以存进系统加密存储，会话过期后由用户手动重连。
   const [remember, setRemember] = useState(true);
   const stored = useResource<{ stored: boolean; username: string }>({
     kind: "credentials",
