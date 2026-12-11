@@ -9,7 +9,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(scope?: "treehole") {
+function mount(scope?: "treehole", poll = { state: "pending", message: "" }) {
   const kinds: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -20,7 +20,7 @@ function mount(scope?: "treehole") {
         body.kind === "authBegin"
           ? { id: "q1", qr: "data:image/png;base64,AA==" }
           : body.kind === "authPoll"
-            ? { state: "pending" }
+            ? poll
             : { ok: true };
       return {
         ok: true,
@@ -67,4 +67,15 @@ it("defaults password login to a single service", async () => {
   fireEvent.click(screen.getByRole("button", { name: "改用账号密码登录" }));
   const boxes = screen.getAllByRole("checkbox");
   expect(boxes[0]).not.toBeChecked();
+});
+
+it("keeps the QR visible and shows the server message during intermediate authentication", async () => {
+  mount(undefined, { state: "pending", message: "请在手机确认" });
+  expect(
+    await screen.findByRole("alert", {}, { timeout: 4500 }),
+  ).toHaveTextContent("请在手机确认");
+  expect(screen.getByAltText("教学网登录二维码")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "重新获取二维码" }),
+  ).not.toBeInTheDocument();
 });

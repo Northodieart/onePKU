@@ -2,7 +2,9 @@
 
 本次禁止桌面和 Android 的后台读取自动提交保存的密码；默认只登录用户选择的一个服务。桌面显式批量登录在首次失败后停止，每次成功后间隔三秒。两端密码认证拒绝并发提交，先访问 oauth.jsp 建立会话，再在同一 Cookie 会话中获取公钥和提交密码。Android 认证 Cookie 仅保存在单次登录的内存中。
 
-上游调查：2026-12-11 查询 https://github.com/pkuinfo/pkucli 的 main（c833a447）及公开 issues，common/src/iaaa.rs 与本仓库原版相同；未发现相关修复或问题报告。当前环境访问学校认证页未能取得响应，建立会话的兼容性调整尚需真实账号验证，不能据此断言学校安全策略已变更。
+上游调查：2026-12-11 查询 https://github.com/pkuinfo/pkucli 的 main（c833a447）及公开 issues，common/src/iaaa.rs 与本仓库原版相同；未发现相关修复或问题报告。随后通过有效教学网 appID/redirectUrl 成功取得官方登录页面及 OAuthLogin.js?_v=20261113：官方从 getPublicKey.do 读取 json.version 并在 oauthlogin.do 提交 keyVersion，当前接口返回版本 202612。旧版两端均遗漏 keyVersion，本次已同步读取并提交，版本缺失时停止提交密码。未使用真实账号提交认证，不能据此断言实机已恢复。
+
+扫码路径按官方 OAuthRefresh.js 保留未标记 isStop 的中间状态（旧版除 E10 外立即失败），同时显示服务端错误提示；isStop=是、E99 或账号需激活时停止轮询。扫码最终换票仍需实机确认。
 
 ## 从 GitHub Actions 下载后的实机验证
 

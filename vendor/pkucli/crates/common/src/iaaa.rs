@@ -37,6 +37,7 @@ pub struct IaaaConfig {
 struct PublicKeyResp {
     success: bool,
     key: Option<String>,
+    version: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -86,6 +87,7 @@ pub async fn login_password(
     if !pk_resp.success {
         return Err(anyhow!("获取公钥失败"));
     }
+    let key_version = pk_resp.version.ok_or_else(|| anyhow!("公钥响应缺少版本，已停止提交密码"))?;
     let pem = pk_resp.key.ok_or_else(|| anyhow!("公钥为空"))?;
 
     // Step 2: RSA 加密密码
@@ -99,6 +101,8 @@ pub async fn login_password(
         ("appid", config.app_id.as_str()),
         ("userName", username),
         ("password", encrypted.as_str()),
+        ("keyVersion", key_version.as_str()),
+        ("remTrustChk", "false"),
         ("randCode", ""),
         ("smsCode", ""),
         ("otpCode", otp_code.unwrap_or("")),
@@ -275,4 +279,17 @@ fn encrypt_password(pem: &str, password: &str) -> Result<String> {
 
 fn urlencoding(s: &str) -> String {
     s.replace(' ', "%20")
+}
+
+#[cfg(test)]
+mod protocol_tests {
+    use super::*;
+
+    #[test]
+    fn reads_rotating_public_key_version() {
+        let response: PublicKeyResp = serde_json::from_str(
+            r#"{"success":true,"key":"public-key","version":"202612"}"#,
+        ).unwrap();
+        assert_eq!(response.version.as_deref(), Some("202612"));
+    }
 }

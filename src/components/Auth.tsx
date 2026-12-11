@@ -86,7 +86,7 @@ export default function Auth({
     let alive = true;
     const timer = setTimeout(async () => {
       try {
-        const p = await action<{ state: string }>({
+        const p = await action<{ state: string; message?: string }>({
           kind: "authPoll",
           id: qr.id,
         });
@@ -95,8 +95,10 @@ export default function Auth({
           setState("success");
           resetService(client, service);
           void client.invalidateQueries({ queryKey: ["sessions"] });
-        } else if (p.state === "pending") setQr({ ...qr });
-        else setState(p.state);
+        } else if (p.state === "pending") {
+          setError(p.message ?? "");
+          setQr({ ...qr });
+        } else setState(p.state);
       } catch (e) {
         if (alive) {
           setError((e as Error).message);

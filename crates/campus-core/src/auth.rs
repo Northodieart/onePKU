@@ -263,10 +263,11 @@ impl Core {
                 .await?;
             Ok(json!({"state":"success"}))
         } else {
-            let code = v["errors"]["code"].as_str().unwrap_or("");
-            Ok(
-                json!({"state":if code=="E99"{"expired"}else if code=="E10"{"pending"}else{"failed"}}),
-            )
+            let result = qr_poll_result(&v);
+            if result.as_ref().map_or(true, |v| v["state"] == "expired") {
+                self.auth.lock().unwrap().remove(id);
+            }
+            result
         }
     }
     pub(crate) async fn sms(&self, scope: &str, code: Option<&String>) -> Result<Value> {
@@ -317,6 +318,19 @@ impl Core {
     }
 }
 
+/// Match the official OAuthRefresh.js: only explicit stop/expiry ends polling.
+fn qr_poll_result(v: &Value) -> Result<Value> {
+    let code = v["errors"]["code"].as_str().unwrap_or("");
+    if code == "E99" {
+        return Ok(json!({"state":"expired"}));
+    }
+    let message = v["errors"]["msg"].as_str().unwrap_or("扫码认证未完成");
+    if v["isStop"] == "是" || code == "E02" {
+        bail!("扫码登录失败 ({code}): {message}");
+    }
+    Ok(json!({"state":"pending", "message": if code == "E10" { "" } else { message }}))
+}
+
 fn qr_mime(bytes: &[u8]) -> Result<&'static str> {
     if bytes.len() > 2_000_000 {
         bail!("invalid qr");
@@ -332,6 +346,15 @@ fn qr_mime(bytes: &[u8]) -> Result<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn qr_intermediate_status_does_not_end_polling() {
+        let v = json!({"success":false,"errors":{"code":"E06","msg":"请在手机确认"}});
+        let status = qr_poll_result(&v).unwrap();
+        assert_eq!(status["state"], "pending");
+        assert_eq!(status["message"], "请在手机确认");
+        assert!(qr_poll_result(&json!({"isStop":"是", "errors":{"code":"E06","msg":"认证终止"}})).unwrap_err().to_string().contains("认证终止"));
+        assert_eq!(qr_poll_result(&json!({"errors":{"code":"E99"}})).unwrap()["state"], "expired");
+    }
     #[test]
     fn qr_uses_image_signature_not_server_content_type() {
         assert_eq!(qr_mime(b"\xff\xd8\xff\xe0test").unwrap(), "image/jpeg");
